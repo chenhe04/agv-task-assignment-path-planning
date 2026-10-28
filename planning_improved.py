@@ -250,19 +250,15 @@ class PlanningImproved:
 
                 # 检查是否到达当前目标
                 if np.all(current_pos - target_pos == 0):
-                    # 如果有下一个目标，继续前进
                     if self.task_pos[agent] < len(self.task_list[str(agent)]) - 1:
                         next_target = self.task_list[str(agent)][self.task_pos[agent] + 1]
                         start_pos = self.agent_pos[str(agent)][t + BASE_STOP_TIME]
 
-                        # 规划到下一个目标的路径
                         success = self.astar(t, agent, next_target, start_pos)
 
-                        # 只有规划成功才推进任务位置
                         if success:
                             self.task_pos[agent] += 1
                     else:
-                        # 所有任务完成，停在最终位置
                         self.agent_pos[str(agent)].append(
                             self.agent_pos[str(agent)][t + BASE_STOP_TIME]
                         )
@@ -274,6 +270,23 @@ class PlanningImproved:
                 # 确保路径缓冲区长度足够
                 while len(self.agent_pos[str(agent)]) <= t + 1:
                     self.agent_pos[str(agent)].append(self.agent_pos[str(agent)][-1])
+
+                # ★ 途经点停留保护：检查 Phase 1 规划的下一帧位置
+                #   agent_pos[t] 是当前位置（可能还没到 waypoint）
+                #   agent_pos[t+1] 是 Phase 1 A* 规划后的下一帧位置
+                #   如果 t+1 在途经点且 t+2 == t+1（停留而非路过），跳过 Q-learning
+                skip_phase2 = False
+                if len(self.agent_pos[str(agent)]) >= t + 3:
+                    next_pos = tuple(self.agent_pos[str(agent)][t + 1])
+                    after_pos = tuple(self.agent_pos[str(agent)][t + 2])
+                    if next_pos == after_pos:
+                        for ct in self.custom_tasks:
+                            if next_pos == tuple(ct['pickup']) or \
+                               next_pos == tuple(ct['dropoff']):
+                                skip_phase2 = True
+                                break
+                if skip_phase2:
+                    continue
 
                 # 获取局部观测状态
                 local_state, rotate, passing = self.get_state(t, agent)

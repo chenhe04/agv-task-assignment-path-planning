@@ -299,6 +299,24 @@ class Planning:
                 while len(self.agent_pos[str(agent)]) <= t + 1:
                     self.agent_pos[str(agent)].append(self.agent_pos[str(agent)][-1])
 
+                # ★ Waypoint stop protection: check Phase 1's planned next-frame position
+                #   agent_pos[t] is current position (may not yet be at waypoint)
+                #   agent_pos[t+1] is Phase 1 A*-planned next-frame position
+                #   If t+1 is at a waypoint AND t+2 == t+1 (stopping, not passing), skip Q-learning
+                skip_phase2 = False
+                if len(self.agent_pos[str(agent)]) >= t + 3:
+                    next_pos = tuple(self.agent_pos[str(agent)][t + 1])
+                    after_pos = tuple(self.agent_pos[str(agent)][t + 2])
+                    if next_pos == after_pos:
+                        for ct in self.custom_tasks:
+                            if next_pos == tuple(ct['pickup']) or \
+                               next_pos == tuple(ct['dropoff']):
+                                skip_phase2 = True
+                                break
+                if skip_phase2:
+                    continue
+
+
                 # Get local observation state
                 local_state, rotate, passing = self.get_state(t, agent)
 
