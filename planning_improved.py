@@ -271,18 +271,19 @@ class PlanningImproved:
                 while len(self.agent_pos[str(agent)]) <= t + 1:
                     self.agent_pos[str(agent)].append(self.agent_pos[str(agent)][-1])
 
-                # ★ 途经点停留保护：检查 Phase 1 规划的下一帧位置
-                #   agent_pos[t] 是当前位置（可能还没到 waypoint）
-                #   agent_pos[t+1] 是 Phase 1 A* 规划后的下一帧位置
-                #   如果 t+1 在途经点且 t+2 == t+1（停留而非路过），跳过 Q-learning
+                # ★ Waypoint stop protection: check Phase 1's planned position
+                #   agent_pos[t + BASE_STOP_TIME] is the position after base stop
+                #   agent_pos[t + BASE_STOP_TIME + LOAD_UNLOAD_TIME] is the position after loading
+                #   If both are at a waypoint (staying, not passing), skip Q-learning
                 skip_phase2 = False
-                if len(self.agent_pos[str(agent)]) >= t + 3:
-                    next_pos = tuple(self.agent_pos[str(agent)][t + 1])
-                    after_pos = tuple(self.agent_pos[str(agent)][t + 2])
-                    if next_pos == after_pos:
+                required_stay = BASE_STOP_TIME + LOAD_UNLOAD_TIME
+                if len(self.agent_pos[str(agent)]) >= t + required_stay + 1:
+                    stop_pos = tuple(self.agent_pos[str(agent)][t + BASE_STOP_TIME])
+                    end_pos = tuple(self.agent_pos[str(agent)][t + required_stay])
+                    if stop_pos == end_pos:
                         for ct in self.custom_tasks:
-                            if next_pos == tuple(ct['pickup']) or \
-                               next_pos == tuple(ct['dropoff']):
+                            if stop_pos == tuple(ct['pickup']) or \
+                               stop_pos == tuple(ct['dropoff']):
                                 skip_phase2 = True
                                 break
                 if skip_phase2:
