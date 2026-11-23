@@ -14,9 +14,9 @@ import argparse
 import numpy as np
 
 # ========== 全局配置 ==========
-INPUT_PATH_FILE = 'yaml/output_ga.yaml'  # ← 在这里修改输入的路径YAML文件
-OUTPUT_GIF_FILE = 'agv_paths_ga_sample4.gif'  # ← 在这里修改输出的GIF文件名
-GIF_TITLE = "Small Scale High - GA + Imp A* - case6"  # ← 在这里修改GIF标题
+INPUT_PATH_FILE = 'yaml/output_ga_original_dynamic.yaml'  # ← 在这里修改输入的路径YAML文件
+OUTPUT_GIF_FILE = 'agv_paths_ga_sample_dyn.gif'  # ← 在这里修改输出的GIF文件名
+GIF_TITLE = "Small/High/dyn - Imp A* - case1"  # ← 在这里修改GIF标题
 ANIMATION_FPS = 1  # ← 在这里修改帧率（1 FPS = 每步1秒）
 MAX_GIF_FRAMES = 60  # ← GIF最大帧数限制（超过则截断，分母显示inf）
 
@@ -42,10 +42,9 @@ if AUTO_DETECTED_MAP is None:
 
 MAP_FILE = AUTO_DETECTED_MAP
 INSTANCE_FILE = 'instance.yaml'
-
+DYNAMIC_TASKS_FILE = 'yaml/dynamic_tasks.yaml'  # 追加任务信息（由 step2_run_dynamic_experiment.py 生成）
 
 # ==================================
-
 
 class AGVPathAnimator:
     """
@@ -78,6 +77,7 @@ class AGVPathAnimator:
         self.load_map()
         self.load_instance()
         self.load_paths()
+        self.load_dynamic_tasks()
 
         # AGV颜色（鲜艳颜色）
         self.colors = ['#E74C3C', '#3498DB', '#2ECC71', '#F39C12', '#9B59B6',
@@ -87,6 +87,7 @@ class AGVPathAnimator:
         print(f"  地图: {self.width}x{self.height}")
         print(f"  AGV数: {self.num_agvs}")
         print(f"  任务数: {self.num_tasks}")
+        print(f"  追加任务数: {len(self.additional_tasks)} (t_add={self.t_add})")
         print(f"  总时间步: {self.total_steps}")
 
     def load_map(self):
@@ -157,6 +158,16 @@ class AGVPathAnimator:
 
         self.total_steps = max_time + 1  # 从0开始计数
 
+    def load_dynamic_tasks(self):
+        """加载追加任务信息（若文件不存在则视为纯静态，无追加任务）"""
+        self.additional_tasks = []
+        self.t_add = None
+        if os.path.exists(DYNAMIC_TASKS_FILE):
+            with open(DYNAMIC_TASKS_FILE, 'r', encoding='utf-8') as f:
+                info = yaml.load(f, Loader=yaml.Loader)
+            self.t_add = info.get('t_add')
+            self.additional_tasks = info.get('additional_tasks', [])
+
     def create_animation(self, save_path='agv_paths.gif', fps=1):
         """
         创建动态GIF
@@ -192,6 +203,8 @@ class AGVPathAnimator:
         # 根据地图大小调整图形尺寸
         fig_size = max(10, max(self.width, self.height) * 0.6)
         fig, ax = plt.subplots(figsize=(fig_size, fig_size))
+        # 预留地图外边距：上方放时间/注入提示，右侧放图例，避免遮挡地图
+        fig.subplots_adjust(left=0.07, right=0.80, bottom=0.07, top=0.88)
 
         # 设置背景色
         fig.patch.set_facecolor('#FAFAFA')
@@ -209,25 +222,57 @@ class AGVPathAnimator:
                               zorder=10, label=f'AGV{i}')
             agv_markers.append(marker)
 
-        time_text = ax.text(0.02, 0.98, '', transform=ax.transAxes,
+        time_text = ax.text(0.0, 1.02, '', transform=ax.transAxes,
                             fontsize=13, fontweight='bold',
-                            verticalalignment='top',
+                            verticalalignment='bottom', horizontalalignment='left',
                             bbox=dict(boxstyle='round,pad=0.5', facecolor='wheat', alpha=0.9),
                             zorder=15)
 
-        # 添加图例（右上角）
-        legend = ax.legend(loc='upper right', fontsize=11, framealpha=0.9,
-                           bbox_to_anchor=(0.98, 0.98), ncol=min(self.num_agvs, 4),
+        # 添加图例（地图右侧外部）
+        legend = ax.legend(loc='upper left', fontsize=11, framealpha=0.9,
+                           bbox_to_anchor=(1.02, 1.0), ncol=1,
                            borderpad=0.5, labelspacing=0.3, handletextpad=0.5)
         legend.get_frame().set_edgecolor('gray')
         legend.get_frame().set_linewidth(1.5)
+
+        # 追加任务标记（编号接在初始任务之后，t_add 之后才显示，颜色区别于初始任务）
+        add_task_artists = []
+        base_idx = self.num_tasks
+        for k, at in enumerate(self.additional_tasks):
+            idx = base_idx + k
+            pk, dp = at['pickup'], at['dropoff']
+            ap = ax.annotate(f'P{idx}', (pk[0], pk[1]),
+                             textcoords="offset points", xytext=(0, 0),
+                             fontsize=10, fontweight='bold', ha='center', va='center',
+                             color='#FF66FF', zorder=4,
+                             bbox=dict(boxstyle='round,pad=0.3', facecolor='#4B0082',
+                                       edgecolor='#FF66FF', alpha=0.85))
+            ad = ax.annotate(f'D{idx}', (dp[0], dp[1]),
+                             textcoords="offset points", xytext=(0, 0),
+                             fontsize=10, fontweight='bold', ha='center', va='center',
+                             color='#66FFFF', zorder=4,
+                             bbox=dict(boxstyle='round,pad=0.3', facecolor='#006666',
+                                       edgecolor='#66FFFF', alpha=0.85))
+            ap.set_visible(False)
+            ad.set_visible(False)
+            add_task_artists += [ap, ad]
+
+        inject_text = ax.text(1.0, 1.02, '', transform=ax.transAxes,
+                              fontsize=11, fontweight='bold',
+                              verticalalignment='bottom', horizontalalignment='right',
+                              color='#4B0082',
+                              bbox=dict(boxstyle='round,pad=0.4', facecolor='#E6D9F2', alpha=0.9),
+                              zorder=15)
 
         def init():
             """初始化动画"""
             for marker in agv_markers:
                 marker.set_data([], [])
             time_text.set_text('Time: 0')
-            return agv_markers + [time_text]
+            inject_text.set_text('')
+            for art in add_task_artists:
+                art.set_visible(False)
+            return agv_markers + [time_text, inject_text] + add_task_artists
 
         def animate(frame):
             """更新每一帧"""
@@ -247,13 +292,19 @@ class AGVPathAnimator:
             # 更新时间显示
             time_text.set_text(f'Time: {frame}/{time_denominator}')
 
-            return agv_markers + [time_text]
+            # 追加任务在 t_add 之后才显示
+            show_add = (self.t_add is not None and frame >= self.t_add)
+            for art in add_task_artists:
+                art.set_visible(show_add)
+            inject_text.set_text(f'Additional tasks injected (t>={self.t_add})' if show_add else '')
+
+            return agv_markers + [time_text, inject_text] + add_task_artists
 
         # 创建动画
         print(f"\n正在生成GIF...")
         anim = FuncAnimation(fig, animate, init_func=init,
                              frames=actual_frames, interval=1000 / fps,
-                             blit=True, repeat=False)
+                             blit=False, repeat=False)
 
         # 保存GIF
         writer = PillowWriter(fps=fps, metadata=dict(artist='AGV Simulator'))
@@ -314,9 +365,8 @@ class AGVPathAnimator:
                         bbox=dict(boxstyle='round,pad=0.3', facecolor='black',
                                   edgecolor='black', alpha=0.6))
 
-        # 标题（使用自定义标题）
-        ax.set_title(self.title, fontsize=14, fontweight='bold', pad=10)
-
+        # 标题（移到图顶端，避免与地图上方提示文字重叠）
+        ax.figure.suptitle(self.title, fontsize=16, fontweight='bold', y=0.90)
 
 def main():
     """主函数"""

@@ -19,7 +19,7 @@ import yaml
 import random
 
 # ========== 实验规模选择 ==========
-EXPERIMENT_SIZE = 'small'  # 可选: 'small', 'medium', 'large'
+EXPERIMENT_SIZE = 'large'  # 可选: 'small', 'medium', 'large'
 # ==================================
 
 # ========== 障碍物密度选择 ==========

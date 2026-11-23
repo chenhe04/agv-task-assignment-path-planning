@@ -66,8 +66,8 @@ class PlanningImproved:
     - 在 A* 阶段将停靠的 AGV 视为动态障碍物
     - 避免阻塞（Blocking）问题
     """
-
-    def __init__(self, agv_starts=None, tasks=None, output_file='yaml/ga_improved_output.yaml'):
+    def __init__(self, agv_starts=None, tasks=None, output_file='yaml/ga_improved_output.yaml',
+                 task_events=None, max_steps=None):
         """
         初始化路径规划器
 
@@ -75,8 +75,13 @@ class PlanningImproved:
             agv_starts: AGV起始位置列表 [[x,y], [x,y], ...]
             tasks: 任务列表 [{'pickup':[x,y], 'dropoff':[x,y]}, ...]
             output_file: 输出文件路径
+            task_events: 追加任务事件列表 [{'t_add': int, 'agent': int, 'task': {...}}, ...]
+                         为 None 或空时行为与静态版完全一致
+            max_steps: 最大规划步数（动态实验建议加大）
         """
         self.output_file = output_file
+        self.max_steps = max_steps if max_steps is not None else MAX_PLANNING_STEPS
+        self.pending_events = sorted(task_events or [], key=lambda e: e['t_add'])
 
         # 加载地图
         with open(_MAP_FILE, 'r', encoding='utf-8') as f:
@@ -238,6 +243,19 @@ class PlanningImproved:
 
         while True:
             # ========================================================================
+            # Phase 0: 追加任务注入（动态环境）
+            # ========================================================================
+            while self.pending_events and self.pending_events[0]['t_add'] <= t:
+                ev = self.pending_events.pop(0)
+                a = ev['agent']
+                new_task = ev['task']
+                self.task_list[str(a)].append(new_task['pickup'])
+                self.task_list[str(a)].append(new_task['dropoff'])
+                self.custom_tasks.append(new_task)
+                print(f"  [动态] t={t}: AGV{a} 收到追加任务 "
+                      f"{new_task['pickup']} → {new_task['dropoff']}")
+
+            # ========================================================================
             # Phase 1: 任务分配和A*路径规划
             # ========================================================================
             for agent in range(self.agent_size):
@@ -365,96 +383,68 @@ class PlanningImproved:
                     break
 
                 # 验证是否到达最终目标
-                current_pos = np.array(self.agent_pos[str(agent)][t + BASE_STOP_TIME])
+                # 防御性钳制：所有AGV同步完成时 t + BASE_STOP_TIME 可能超出缓冲区
+                # （越界索引对应的本是停在终点的静止帧，钳制到最后一帧语义等价）
+                check_idx = min(t + BASE_STOP_TIME,
+                                len(self.agent_pos[str(agent)]) - 1)
+                current_pos = np.array(self.agent_pos[str(agent)][check_idx])
                 final_goal = np.array(self.task_list[str(agent)][-1])
                 if not np.all(current_pos == final_goal):
                     all_completed = False
                     break
 
-            if all_completed:
+            if all_completed and not self.pending_events:
                 elapsed_time = time.time() - start_time
 
                 # ====================================================================
-                # Phase 4: 解验证（后验证）
+                # Phase 4: 解验证（后验证，支持一个AGV执行多个任务）
                 # ====================================================================
                 all_tasks_valid = True
+                required_stay = BASE_STOP_TIME + LOAD_UNLOAD_TIME
 
-                for task_idx, task in enumerate(self.custom_tasks):
-                    pickup = tuple(task['pickup'])
-                    dropoff = tuple(task['dropoff'])
+                for agent in range(self.agent_size):
+                    waypoints = self.task_list[str(agent)]
+                    path = self.agent_pos[str(agent)]
+                    search_from = 0
 
-                    # 识别哪个AGV被分配了这个任务
-                    task_assigned_to_agent = -1
+                    for wp_idx in range(1, len(waypoints)):
+                        target = tuple(waypoints[wp_idx])
+                        arrive_idx = -1
+                        stay_count = 0
+                        k = search_from
+                        while k < len(path):
+                            if tuple(path[k]) == target:
+                                cnt = 0
+                                j = k
+                                while j < len(path) and tuple(path[j]) == target:
+                                    cnt += 1
+                                    j += 1
+                                if cnt >= required_stay:
+                                    arrive_idx = k
+                                    stay_count = cnt
+                                    break
+                                k = j
+                            else:
+                                k += 1
 
-                    for agent in range(self.agent_size):
-                        agent_tasks = self.task_list[str(agent)]
-                        for i in range(len(agent_tasks) - 1):
-                            if (tuple(agent_tasks[i]) == pickup and
-                                    tuple(agent_tasks[i + 1]) == dropoff):
-                                task_assigned_to_agent = agent
-                                break
-
-                    if task_assigned_to_agent == -1:
-                        all_tasks_valid = False
-                        print(f"[WARN] 任务{task_idx}未分配给任何AGV: "
-                              f"pickup={pickup}, dropoff={dropoff}")
-                        break
-
-                    # 验证分配给该AGV的任务执行情况
-                    path = self.agent_pos[str(task_assigned_to_agent)]
-                    pickup_time = -1
-                    dropoff_time = -1
-
-                    for step_idx, pos in enumerate(path):
-                        if tuple(pos) == pickup and pickup_time == -1:
-                            pickup_time = step_idx
-                        if (tuple(pos) == dropoff and
-                                pickup_time != -1 and dropoff_time == -1):
-                            dropoff_time = step_idx
+                        if arrive_idx == -1:
+                            all_tasks_valid = False
+                            print(f"[WARN] AGV{agent} 未到达途经点{wp_idx}: {target}"
+                                  f"（或停留不足 {required_stay} 步）")
                             break
 
-                    if pickup_time == -1:
-                        all_tasks_valid = False
-                        print(f"[WARN] 任务{task_idx} (AGV{task_assigned_to_agent}) "
-                              f"未到达pickup: {pickup}")
+                        search_from = arrive_idx + stay_count
+
+                    if not all_tasks_valid:
                         break
 
-                    if dropoff_time == -1:
-                        all_tasks_valid = False
-                        print(f"[WARN] 任务{task_idx} (AGV{task_assigned_to_agent}) "
-                              f"未到达dropoff: {dropoff}")
-                        break
-
-                    # 验证pickup点的停留时间约束
-                    pickup_stay_count = 0
-                    for step_idx in range(pickup_time, len(path)):
-                        if tuple(path[step_idx]) == pickup:
-                            pickup_stay_count += 1
-                        else:
-                            break
-
-                    required_stay = BASE_STOP_TIME + LOAD_UNLOAD_TIME
-                    if pickup_stay_count < required_stay:
-                        all_tasks_valid = False
-                        print(f"[WARN] 任务{task_idx} (AGV{task_assigned_to_agent}) "
-                              f"pickup停留时间不足: {pickup_stay_count} 步 "
-                              f"(要求: {required_stay} 步)")
-                        break
-
-                    # 验证dropoff点的停留时间约束
-                    dropoff_stay_count = 0
-                    for step_idx in range(dropoff_time, len(path)):
-                        if tuple(path[step_idx]) == dropoff:
-                            dropoff_stay_count += 1
-                        else:
-                            break
-
-                    if dropoff_stay_count < required_stay:
-                        all_tasks_valid = False
-                        print(f"[WARN] 任务{task_idx} (AGV{task_assigned_to_agent}) "
-                              f"dropoff停留时间不足: {dropoff_stay_count} 步 "
-                              f"(要求: {required_stay} 步)")
-                        break
+                # Deleted:all_tasks_valid = True
+                # Deleted:
+                # Deleted:for task_idx, task in enumerate(self.custom_tasks):
+                # Deleted:    pickup = tuple(task['pickup'])
+                # Deleted:    dropoff = tuple(task['dropoff'])
+                # Deleted:    （……原按 custom_tasks 逐任务全局搜索 pickup/dropoff 的整段验证逻辑，
+                # Deleted:      即原第 384~461 行，全部由上方按途经点序列的顺序验证替代……）
 
                 # 拒绝不可行解
                 if not all_tasks_valid:
@@ -485,14 +475,13 @@ class PlanningImproved:
                 # 计算makespan（所有AGV的最大完成时间）
                 actual_steps = []
                 for agent in range(self.agent_size):
-                    path_length = len(self.agent_pos[str(agent)]) - 1
-                    actual_steps.append(path_length)
+                    actual_steps.append(len(self.agent_pos[str(agent)]) - 1)
 
                 makespan = max(actual_steps)
                 return makespan, elapsed_time, False
 
             # 超时检查
-            if t > MAX_PLANNING_STEPS:
+            if t > self.max_steps:
                 elapsed_time = time.time() - start_time
 
                 # 保存部分解用于调试

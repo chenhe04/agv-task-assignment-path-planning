@@ -93,8 +93,8 @@ class Planning:
         state: Environment state grid with boundary padding
         q_function: Pre-loaded Q-table for collision avoidance
     """
-
-    def __init__(self, agv_starts=None, tasks=None, output_file='yaml/ga_output.yaml'):
+    def __init__(self, agv_starts=None, tasks=None, output_file='yaml/ga_output.yaml',
+                 task_events=None, max_steps=None):
         """
         Initialize the path planner.
 
@@ -102,8 +102,13 @@ class Planning:
             agv_starts: List of AGV starting positions [[x,y], [x,y], ...]
             tasks: List of task dictionaries [{'pickup':[x,y], 'dropoff':[x,y]}, ...]
             output_file: Output file path for saving planning results
+            task_events: Additional task events [{'t_add': int, 'agent': int, 'task': {...}}, ...]
+                         None or empty => identical behavior to the static version
+            max_steps: Maximum planning horizon (increase for dynamic experiments)
         """
         self.output_file = output_file
+        self.max_steps = max_steps if max_steps is not None else MAX_PLANNING_STEPS
+        self.pending_events = sorted(task_events or [], key=lambda e: e['t_add'])
 
         # Load map configuration
         with open(_MAP_FILE, 'r', encoding='utf-8') as f:
@@ -134,7 +139,7 @@ class Planning:
             self.agent_pos[str(agent)] = [initial_pos]
 
         # Store task definitions
-        self.custom_tasks = tasks
+        self.custom_tasks = list(tasks)
 
         # Pre-assign tasks to AGVs based on ordered_tasks indexing
         # Task i is assigned to AGV i (direct mapping)
@@ -261,6 +266,19 @@ class Planning:
         start_time = time.time()
 
         while True:
+            # ========================================================================
+            # Phase 0: Additional Task Injection (dynamic environment)
+            # ========================================================================
+            while self.pending_events and self.pending_events[0]['t_add'] <= t:
+                ev = self.pending_events.pop(0)
+                a = ev['agent']
+                new_task = ev['task']
+                self.task_list[str(a)].append(new_task['pickup'])
+                self.task_list[str(a)].append(new_task['dropoff'])
+                self.custom_tasks.append(new_task)
+                print(f"  [Dynamic] t={t}: AGV{a} received additional task "
+                      f"{new_task['pickup']} -> {new_task['dropoff']}")
+
             # ========================================================================
             # Phase 1: Task Assignment and A* Path Planning
             # ========================================================================
@@ -393,96 +411,67 @@ class Planning:
                     break
 
                 # Verify agent has reached final destination
-                current_pos = np.array(self.agent_pos[str(agent)][t + BASE_STOP_TIME])
+                # Defensive clamp (same fix as planning_improved.py):
+                # when all agents finish synchronously, t + BASE_STOP_TIME may
+                # exceed the buffer; the missing frames are stationary anyway.
+                check_idx = min(t + BASE_STOP_TIME,
+                                len(self.agent_pos[str(agent)]) - 1)
+                current_pos = np.array(self.agent_pos[str(agent)][check_idx])
                 final_goal = np.array(self.task_list[str(agent)][-1])
                 if not np.all(current_pos == final_goal):
                     all_completed = False
                     break
 
-            if all_completed:
+            if all_completed and not self.pending_events:
                 elapsed_time = time.time() - start_time
 
                 # ====================================================================
-                # Phase 4: Solution Validation (Post-verification)
+                # Phase 4: Solution Validation (sequential, multi-task per agent)
                 # ====================================================================
                 all_tasks_valid = True
+                required_stay = BASE_STOP_TIME + LOAD_UNLOAD_TIME
 
-                for task_idx, task in enumerate(self.custom_tasks):
-                    pickup = tuple(task['pickup'])
-                    dropoff = tuple(task['dropoff'])
+                for agent in range(self.agent_size):
+                    waypoints = self.task_list[str(agent)]
+                    path = self.agent_pos[str(agent)]
+                    search_from = 0
 
-                    # Identify which AGV was assigned this task
-                    task_assigned_to_agent = -1
+                    for wp_idx in range(1, len(waypoints)):
+                        target = tuple(waypoints[wp_idx])
+                        arrive_idx = -1
+                        stay_count = 0
+                        k = search_from
+                        while k < len(path):
+                            if tuple(path[k]) == target:
+                                cnt = 0
+                                j = k
+                                while j < len(path) and tuple(path[j]) == target:
+                                    cnt += 1
+                                    j += 1
+                                if cnt >= required_stay:
+                                    arrive_idx = k
+                                    stay_count = cnt
+                                    break
+                                k = j
+                            else:
+                                k += 1
 
-                    for agent in range(self.agent_size):
-                        agent_tasks = self.task_list[str(agent)]
-                        for i in range(len(agent_tasks) - 1):
-                            if (tuple(agent_tasks[i]) == pickup and
-                                    tuple(agent_tasks[i + 1]) == dropoff):
-                                task_assigned_to_agent = agent
-                                break
-
-                    if task_assigned_to_agent == -1:
-                        all_tasks_valid = False
-                        print(f"[WARN] Task{task_idx} not assigned to any AGV: "
-                              f"pickup={pickup}, dropoff={dropoff}")
-                        break
-
-                    # Verify task execution by assigned AGV
-                    path = self.agent_pos[str(task_assigned_to_agent)]
-                    pickup_time = -1
-                    dropoff_time = -1
-
-                    for step_idx, pos in enumerate(path):
-                        if tuple(pos) == pickup and pickup_time == -1:
-                            pickup_time = step_idx
-                        if (tuple(pos) == dropoff and
-                                pickup_time != -1 and dropoff_time == -1):
-                            dropoff_time = step_idx
+                        if arrive_idx == -1:
+                            all_tasks_valid = False
+                            print(f"[WARN] AGV{agent} 未到达途经点{wp_idx}: {target}"
+                                  f"（或停留不足 {required_stay} 步）")
                             break
 
-                    if pickup_time == -1:
-                        all_tasks_valid = False
-                        print(f"[WARN] Task{task_idx} (AGV{task_assigned_to_agent}) "
-                              f"did not reach pickup: {pickup}")
+                        search_from = arrive_idx + stay_count
+
+                    if not all_tasks_valid:
                         break
 
-                    if dropoff_time == -1:
-                        all_tasks_valid = False
-                        print(f"[WARN] Task{task_idx} (AGV{task_assigned_to_agent}) "
-                              f"did not reach dropoff: {dropoff}")
-                        break
-
-                    # Validate停留 time constraints at pickup point
-                    pickup_stay_count = 0
-                    for step_idx in range(pickup_time, len(path)):
-                        if tuple(path[step_idx]) == pickup:
-                            pickup_stay_count += 1
-                        else:
-                            break
-
-                    required_stay = BASE_STOP_TIME + LOAD_UNLOAD_TIME
-                    if pickup_stay_count < required_stay:
-                        all_tasks_valid = False
-                        print(f"[WARN] Task{task_idx} (AGV{task_assigned_to_agent}) "
-                              f"insufficient pickup停留 time: {pickup_stay_count} steps "
-                              f"(required: {required_stay} steps)")
-                        break
-
-                    # Validate停留 time constraints at dropoff point
-                    dropoff_stay_count = 0
-                    for step_idx in range(dropoff_time, len(path)):
-                        if tuple(path[step_idx]) == dropoff:
-                            dropoff_stay_count += 1
-                        else:
-                            break
-
-                    if dropoff_stay_count < required_stay:
-                        all_tasks_valid = False
-                        print(f"[WARN] Task{task_idx} (AGV{task_assigned_to_agent}) "
-                              f"insufficient dropoff停留 time: {dropoff_stay_count} steps "
-                              f"(required: {required_stay} steps)")
-                        break
+                # Deleted:all_tasks_valid = True
+                # Deleted:for task_idx, task in enumerate(self.custom_tasks):
+                # Deleted:    （……原第 408~485 行整段"按 custom_tasks 逐任务全局搜索
+                # Deleted:      pickup/dropoff 首次出现位置"的旧验证逻辑全部删除，
+                # Deleted:      由上方按途经点序列的顺序验证替代……）
 
                 # Reject infeasible solutions
                 if not all_tasks_valid:
@@ -529,7 +518,7 @@ class Planning:
                 return makespan, elapsed_time, False
 
             # Timeout check
-            if t > MAX_PLANNING_STEPS:
+            if t > self.max_steps:
                 elapsed_time = time.time() - start_time
 
                 # ========== 新增：执行归一化（与成功解一致） ==========

@@ -1,0 +1,23 @@
+config:
+  ga_seed: 42
+  num_add: 2
+  ratio: 0.6
+  runs: 10
+  t_add: 15
+  task_seed: 1
+result:
+  improved_avg_time: 0.2873699188232422
+  improved_makespan: 74
+  improved_success: true
+  improved_success_count: 10
+  improved_time: 0.29030632972717285
+  num_runs: 10
+  original_avg_time: 1.0796031475067138
+  original_makespan: null
+  original_success: false
+  original_success_count: 0
+  original_time: 0.0
+  ref_method: improved
+  ref_static_makespan: 41
+  t_add: 15
+  task_seed: 1
