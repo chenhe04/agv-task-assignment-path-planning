@@ -35,7 +35,6 @@ TASK_SEED = 1      # 追加任务布局种子
 GA_SEED = 42         # GA 分配与规划起始随机种子
 # ===================================================================
 
-
 def generate_additional_tasks(instance, n_add, seed):
     """在空闲格上随机生成追加任务（避开障碍、起点、既有任务点）
     坐标系统一为规划器的 [x, y]：空闲格判定为 grid[y][x] == 0
@@ -62,7 +61,6 @@ def generate_additional_tasks(instance, n_add, seed):
         used.add((dropoff[0], dropoff[1]))
         new_tasks.append({'pickup': pickup, 'dropoff': dropoff})
     return new_tasks
-
 
 def build_events(instance, new_tasks, ratio, ga_seed, fixed_t_add=None):
     """跑参照静态解 → 确定 t_add / 预测位置 → GA 分配 → 生成事件
@@ -124,13 +122,14 @@ def build_events(instance, new_tasks, ratio, ga_seed, fixed_t_add=None):
     return {'t_add': t_add, 'events': events,
             'ref_static_makespan': static_step, 'ref_method': ref_method}
 
-
 def run_dynamic(planner_cls, instance, events, seed, output_file, num_runs=10, label=''):
     """对同一组追加任务运行 num_runs 次取最优，种子逻辑与 step2_run_paper_method_GA 一致。
 
     起始播种一次 np.random.seed(seed)，之后各次不再重播种，让随机流自然推进；
     两方法共用同一起始种子保证公平。每次写临时文件，出现更优解即 shutil.copy
     到正式文件（保存最优轨迹），结束删除临时文件。
+    若所有试验均失败（blocking），则把最后一次失败试验的部分轨迹保存到正式文件，
+    供可视化调试用（汇总中 makespan 仍记为失败）。
     返回 (最优makespan, 最优那次耗时, 成功次数, 平均耗时)；全部失败返回 (0, 0.0, 0, avg)。
     """
     np.random.seed(seed)
@@ -143,6 +142,8 @@ def run_dynamic(planner_cls, instance, events, seed, output_file, num_runs=10, l
     success_count = 0
     all_times = []
     for trial in range(num_runs):
+        if os.path.exists(temp_file):
+            os.remove(temp_file)
         planning_start = time.time()
         planning = planner_cls(
             agv_starts=instance['agv_starts'],
@@ -166,7 +167,11 @@ def run_dynamic(planner_cls, instance, events, seed, output_file, num_runs=10, l
                 print(f"    试验 {trial + 1}/{num_runs}: {step} 步 "
                       f"(时间: {trial_time:.2f}秒)")
         else:
-            print(f"    试验 {trial + 1}/{num_runs}: 0 步 (不可行)")
+            if best_step == float('inf') and os.path.exists(temp_file):
+                shutil.copy(temp_file, output_file)
+                print(f"    试验 {trial + 1}/{num_runs}: 0 步 (不可行，部分轨迹已暂存)")
+            else:
+                print(f"    试验 {trial + 1}/{num_runs}: 0 步 (不可行)")
 
     if os.path.exists(temp_file):
         os.remove(temp_file)
@@ -174,7 +179,11 @@ def run_dynamic(planner_cls, instance, events, seed, output_file, num_runs=10, l
     avg_time = float(np.mean(all_times)) if all_times else 0.0
 
     if best_step == float('inf'):
-        print(f"  [{label}] ⚠ 所有试验均未找到可行解，无法保存最优路径")
+        if os.path.exists(output_file):
+            print(f"  [{label}] ⚠ 所有试验均未找到可行解，"
+                  f"已保存最后一次 blocking 的部分轨迹: {output_file}")
+        else:
+            print(f"  [{label}] ⚠ 所有试验均未找到可行解，且无部分轨迹可保存")
         print(f"  [{label}] 平均运行时间: {avg_time:.4f}秒")
         return 0, 0.0, 0, avg_time
 
