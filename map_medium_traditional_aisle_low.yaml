@@ -277,32 +277,32 @@ map:
 tasks:
   initial:
   - dropoff:
-    - 4
-    - 12
+    - 11
+    - 3
     pickup:
-    - 7
-    - 7
+    - 9
+    - 9
   - dropoff:
+    - 8
+    - 8
+    pickup:
+    - 8
     - 5
+  - dropoff:
+    - 6
     - 4
-    pickup:
-    - 8
-    - 3
-  - dropoff:
-    - 3
-    - 8
-    pickup:
-    - 12
-    - 10
-  - dropoff:
-    - 12
-    - 8
     pickup:
     - 11
-    - 6
+    - 2
   - dropoff:
-    - 12
+    - 8
     - 3
     pickup:
-    - 2
-    - 4
+    - 11
+    - 5
+  - dropoff:
+    - 11
+    - 8
+    pickup:
+    - 3
+    - 11

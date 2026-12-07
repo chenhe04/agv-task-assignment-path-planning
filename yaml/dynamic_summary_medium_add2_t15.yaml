@@ -6,18 +6,18 @@ config:
   t_add: 15
   task_seed: 1
 result:
-  improved_avg_time: 0.21954336166381835
-  improved_makespan: 42
+  improved_avg_time: 0.19773201942443847
+  improved_makespan: 51
   improved_success: true
   improved_success_count: 10
-  improved_time: 0.17615532875061035
+  improved_time: 0.20925545692443848
   num_runs: 10
-  original_avg_time: 0.7750178813934326
-  original_makespan: null
-  original_success: false
-  original_success_count: 0
-  original_time: 0.0
+  original_avg_time: 0.2203235626220703
+  original_makespan: 53
+  original_success: true
+  original_success_count: 10
+  original_time: 0.19599413871765137
   ref_method: improved
-  ref_static_makespan: 22
+  ref_static_makespan: 30
   t_add: 15
   task_seed: 1

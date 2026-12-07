@@ -1,17 +1,17 @@
 additional_tasks:
+- agent: 0
+  dropoff:
+  - 3
+  - 12
+  pickup:
+  - 8
+  - 2
 - agent: 2
   dropoff:
-  - 5
+  - 4
   - 5
   pickup:
   - 0
   - 1
-- agent: 4
-  dropoff:
-  - 11
-  - 13
-  pickup:
-  - 11
-  - 2
 num_initial_tasks: 5
 t_add: 15

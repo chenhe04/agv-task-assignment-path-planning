@@ -19,13 +19,13 @@ import yaml
 import random
 
 # ========== 实验规模选择 ==========
-EXPERIMENT_SIZE = 'medium'  # 可选: 'small', 'medium', 'large'
+EXPERIMENT_SIZE = 'large'  # 可选: 'small', 'medium', 'large'
 # ==================================
 
 # ========== 障碍物密度选择 ==========
 # 'low'  - 原始布局：2格宽通道（可会车），标准通道数量
 # 'high' - 高密度布局：1格宽通道（不可会车），减少通道数量，增加货架占比
-OBSTACLE_DENSITY = 'low'
+OBSTACLE_DENSITY = 'high'
 # ======================================
 
 # ========== 任务位置随机种子 ==========

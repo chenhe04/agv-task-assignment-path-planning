@@ -23,7 +23,7 @@ import sys
 import argparse
 
 # ========== Configuration ==========
-SOLUTION_FILE = 'yaml/output_ga_large.yaml'  # Default solution file
+SOLUTION_FILE = 'yaml/output_ga_cbs.yaml'  # Default solution file
 INSTANCE_YAML = 'instance.yaml'  # Problem instance
 LOAD_UNLOAD_TIME = 1  # Loading/unloading time (steps)
 
