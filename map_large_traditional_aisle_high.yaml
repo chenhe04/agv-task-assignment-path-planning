@@ -427,44 +427,44 @@ map:
 tasks:
   initial:
   - dropoff:
+    - 11
+    - 13
+    pickup:
+    - 5
+    - 16
+  - dropoff:
+    - 4
+    - 8
+    pickup:
+    - 7
+    - 4
+  - dropoff:
+    - 8
+    - 12
+    pickup:
+    - 7
+    - 8
+  - dropoff:
+    - 12
+    - 4
+    pickup:
     - 7
     - 17
-    pickup:
-    - 2
-    - 12
   - dropoff:
-    - 3
-    - 11
-    pickup:
-    - 4
-    - 4
-  - dropoff:
-    - 3
-    - 13
-    pickup:
-    - 12
-    - 12
-  - dropoff:
-    - 15
-    - 4
-    pickup:
-    - 13
-    - 7
-  - dropoff:
-    - 11
-    - 15
-    pickup:
-    - 13
-    - 3
-  - dropoff:
-    - 10
     - 16
+    - 4
     pickup:
     - 7
-    - 7
+    - 15
   - dropoff:
     - 3
-    - 5
+    - 3
     pickup:
-    - 13
-    - 4
+    - 3
+    - 8
+  - dropoff:
+    - 11
+    - 2
+    pickup:
+    - 10
+    - 12

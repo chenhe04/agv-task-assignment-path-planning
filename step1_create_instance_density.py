@@ -19,7 +19,7 @@ import yaml
 import random
 
 # ========== 实验规模选择 ==========
-EXPERIMENT_SIZE = 'large'  # 可选: 'small', 'medium', 'large'
+EXPERIMENT_SIZE = 'small'  # 可选: 'small', 'medium', 'large'
 # ==================================
 
 # ========== 障碍物密度选择 ==========
@@ -29,7 +29,7 @@ OBSTACLE_DENSITY = 'high'
 # ======================================
 
 # ========== 任务位置随机种子 ==========
-TASK_SEED = 3
+TASK_SEED = 6
 # ======================================
 
 # 实验规模配置（包含布局参数，按密度分组）
