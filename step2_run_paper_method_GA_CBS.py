@@ -131,7 +131,8 @@ def run_paper_method_ga_cbs(
         agv_starts=agv_starts,
         tasks=ordered_tasks,
         output_file='yaml/output_ga_cbs_temp.yaml',
-        objective=CBS_OBJECTIVE
+        objective=CBS_OBJECTIVE,
+        time_limit = 300
     )
 
     step, elapsed_time, _ = planning.main()

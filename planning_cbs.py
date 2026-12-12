@@ -253,35 +253,93 @@ class PlanningCBS:
                                     (positions[i], nxt[i]), t + 1)
         return None
 
+    # ------------------------------------------------------------------
+    # 增量接口：供 CBS-TA 等外层森林交错调度器逐节点驱动
+    # ------------------------------------------------------------------
+    def _make_node(self, constraints, paths):
+        cost = sum(len(p) - 1 for p in paths)
+        makespan = max(len(p) - 1 for p in paths)
+        if self.objective == 'makespan':
+            key = (makespan, cost)
+        else:
+            key = (cost, makespan)
+        return {'constraints': constraints, 'paths': paths, 'key': key}
+
+    def create_root(self):
+        """构建约束树根节点（空约束 + 各车最优路径）。
+        静态不可达返回 None；低层超限抛出 LowLevelLimitExceeded。"""
+        cons = [{'vertex': set(), 'edge': set()}
+                for _ in range(self.agent_size)]
+        paths = []
+        for a in range(self.agent_size):
+            p = self._lowlevel(a, cons[a])
+            if p is None:
+                return None
+            paths.append(p)
+        return self._make_node(cons, paths)
+
+    def expand(self, node):
+        """扩展一个 CT 节点。
+        无冲突 -> ('solution', paths)
+        有冲突 -> ('children', [子节点])（子低层无解则剪枝）
+        低层超限抛出 LowLevelLimitExceeded，由调用方中止整个搜索。"""
+        conflict = self._find_conflict(node['paths'])
+        if conflict is None:
+            return 'solution', node['paths']
+
+        ctype, ai, aj, info, t = conflict
+        children = []
+        for agent in (ai, aj):
+            child_cons = [{'vertex': set(c['vertex']),
+                           'edge': set(c['edge'])}
+                          for c in node['constraints']]
+            if ctype == 'vertex':
+                x, y = info
+                child_cons[agent]['vertex'].add((x, y, t))
+            else:
+                u, v = info  # ai: u→v, aj: v→u（t-1→t）
+                if agent == ai:
+                    child_cons[agent]['edge'].add(
+                        (u[0], u[1], v[0], v[1], t))
+                else:
+                    child_cons[agent]['edge'].add(
+                        (v[0], v[1], u[0], u[1], t))
+
+            new_path = self._lowlevel(agent, child_cons[agent])
+            if new_path is None:
+                continue
+            child_paths = list(node['paths'])
+            child_paths[agent] = new_path
+            children.append(self._make_node(child_cons, child_paths))
+        return 'children', children
+
+    def write_schedule(self, paths):
+        """输出统一时长 schedule（停靠尾部填充），格式与 main 一致。"""
+        T = max(len(p) - 1 for p in paths)
+        output_data = {'schedule': {}}
+        for a in range(self.agent_size):
+            schedule = []
+            for t in range(T + 1):
+                x, y = self._pos_at(paths[a], t)
+                schedule.append({'t': t, 'x': int(x), 'y': int(y)})
+            output_data['schedule'][f'agent{a}'] = schedule
+        with open(self.output_file, 'w') as f:
+            yaml.dump(output_data, f)
+        return T
+
     def main(self):
         start_time = time.time()
-
-        def new_constraints():
-            return [{'vertex': set(), 'edge': set()}
-                    for _ in range(self.agent_size)]
-
-        root_cons = new_constraints()
-        root_paths = []
-        for a in range(self.agent_size):
-            try:
-                p = self._lowlevel(a, root_cons[a])
-            except LowLevelLimitExceeded:
-                print(f"[CBS] AGV{a} 低层搜索超限，中止求解")
-                return 0, time.time() - start_time, False
-            if p is None:
-                print(f"[CBS] AGV{a} 低层无解（静态不可达或起点被约束）")
-                return 0, time.time() - start_time, False
-            root_paths.append(p)
+        try:
+            root = self.create_root()
+        except LowLevelLimitExceeded:
+            print("[CBS] 低层搜索超限，中止求解")
+            return 0, time.time() - start_time, False
+        if root is None:
+            print("[CBS] 根节点低层无解（静态不可达）")
+            return 0, time.time() - start_time, False
 
         counter = 0
-        root_cost = sum(len(p) - 1 for p in root_paths)
-        root_makespan = max(len(p) - 1 for p in root_paths)
-        if self.objective == 'makespan':
-            root_key = (root_makespan, root_cost)
-        else:
-            root_key = (root_cost, root_makespan)
-        open_heap = [(root_key[0], root_key[1], counter,
-                      {'constraints': root_cons, 'paths': root_paths})]
+        open_heap = [(root['key'][0], root['key'][1], counter, root)]
         expanded = 0
 
         while open_heap:
@@ -291,69 +349,26 @@ class PlanningCBS:
                       f"耗时={time.time() - start_time:.1f}s")
                 return 0, time.time() - start_time, False
 
-            cost, makespan, _, node = heapq.heappop(open_heap)
+            _, _, _, node = heapq.heappop(open_heap)
             expanded += 1
-            paths = node['paths']
-            conflict = self._find_conflict(paths)
+            try:
+                status, payload = self.expand(node)
+            except LowLevelLimitExceeded:
+                print(f"[CBS] 低层搜索超限，中止求解（CT节点={expanded}）")
+                return 0, time.time() - start_time, False
 
-            if conflict is None:
+            if status == 'solution':
                 elapsed = time.time() - start_time
-                T = max(len(p) - 1 for p in paths)
-
-                # 输出：所有AGV填充到统一时长（停靠尾部），格式与PlanningImproved一致
-                output_data = {'schedule': {}}
-                for a in range(self.agent_size):
-                    schedule = []
-                    for t in range(T + 1):
-                        x, y = self._pos_at(paths[a], t)
-                        schedule.append({'t': t, 'x': int(x), 'y': int(y)})
-                    output_data['schedule'][f'agent{a}'] = schedule
-                with open(self.output_file, 'w') as f:
-                    yaml.dump(output_data, f)
-
-                soc = sum(len(p) - 1 for p in paths)
+                T = self.write_schedule(payload)
+                soc = sum(len(p) - 1 for p in payload)
                 print(f"[CBS] 求解成功: makespan={T}, sum-of-costs={soc}, "
                       f"CT节点={expanded}, 耗时={elapsed:.2f}s")
                 return T, elapsed, False
 
-            ctype, ai, aj, info, t = conflict
-            for agent in (ai, aj):
-                child_cons = [{'vertex': set(c['vertex']),
-                               'edge': set(c['edge'])}
-                              for c in node['constraints']]
-                if ctype == 'vertex':
-                    x, y = info
-                    child_cons[agent]['vertex'].add((x, y, t))
-                else:
-                    u, v = info  # ai: u→v, aj: v→u（t-1→t）
-                    if agent == ai:
-                        child_cons[agent]['edge'].add(
-                            (u[0], u[1], v[0], v[1], t))
-                    else:
-                        child_cons[agent]['edge'].add(
-                            (v[0], v[1], u[0], u[1], t))
-
-                try:
-                    new_path = self._lowlevel(agent, child_cons[agent])
-                except LowLevelLimitExceeded:
-                    print(f"[CBS] AGV{agent} 低层搜索超限，中止求解"
-                          f"（CT节点={expanded}）")
-                    return 0, time.time() - start_time, False
-                if new_path is None:
-                    continue
-
-                child_paths = list(paths)
-                child_paths[agent] = new_path
-                child_cost = sum(len(p) - 1 for p in child_paths)
-                child_makespan = max(len(p) - 1 for p in child_paths)
+            for child in payload:
                 counter += 1
-                if self.objective == 'makespan':
-                    child_key = (child_makespan, child_cost)
-                else:
-                    child_key = (child_cost, child_makespan)
                 heapq.heappush(open_heap, (
-                    child_key[0], child_key[1], counter,
-                    {'constraints': child_cons, 'paths': child_paths}))
+                    child['key'][0], child['key'][1], counter, child))
 
         print("[CBS] 约束树搜索完毕，无可行解")
         return 0, time.time() - start_time, False

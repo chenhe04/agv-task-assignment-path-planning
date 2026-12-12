@@ -159,20 +159,20 @@ map:
 tasks:
   initial:
   - dropoff:
-    - 9
+    - 7
+    - 2
+    pickup:
     - 5
-    pickup:
-    - 8
-    - 9
+    - 6
   - dropoff:
-    - 8
     - 4
+    - 2
     pickup:
-    - 4
     - 8
+    - 4
   - dropoff:
     - 3
-    - 7
-    pickup:
     - 8
-    - 6
+    pickup:
+    - 4
+    - 9

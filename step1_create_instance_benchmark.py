@@ -29,7 +29,7 @@ import yaml
 
 # ========== 实验配置 ==========
 BENCHMARK_MAP = 'random-32-32-20'  # 见上方代表性地图列表
-NUM_AGVS = 15                     # 车数=任务数（一车一任务约定）
+NUM_AGVS = 50                     # 车数=任务数（一车一任务约定）
 SCEN_VARIANT = 'random'           # 'random' 或 'even'（官方场景文件类型）
 SCEN_INDEX = 1                    # 场景编号1~25（对应文件名 -random-1.scen 等）
 ENTRY_SELECTION = 'random'        # 'random'=场景内种子抽样（推荐）; 'first'=文献递增协议（偏短路径）

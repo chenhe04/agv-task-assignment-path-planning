@@ -262,7 +262,8 @@ if __name__ == "__main__":
         print(f"  平均步数: {np.mean(valid_steps):.2f}")
         print(f"  步数标准差: {np.std(valid_steps):.2f}")
         print(f"  步数范围: [{min(valid_steps)}, {max(valid_steps)}]")
-        print(f"  成功率: {len(valid_steps)}/{NUM_RUNS} ({len(valid_steps) / NUM_RUNS * 100:.0f}%)")
+        print(f"  成功率: {len(valid_steps)}/{NUM_RUNS}"
+              f" ({len(valid_steps) / NUM_RUNS * 100:.0f}%)")
         print(f"\n  最优运行时间: {best_time_all:.4f}秒")
         print(f"  平均运行时间: {np.mean(all_times):.4f}秒")
 
