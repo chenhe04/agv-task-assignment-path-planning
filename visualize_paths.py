@@ -174,7 +174,7 @@ class WarehouseLayoutVisualizer:
                                   edgecolor='black', alpha=0.8))
 
         # 设置标题
-        title = f"Warehouse Layout - {self.experiment_size.upper()} Scale\n" \
+        title = f"Layout - {self.experiment_size.upper()}.\n" \
                 f"{self.width}×{self.height} Grid, {self.num_agvs} AGVs, {self.num_tasks} Tasks"
         ax.set_title(title, fontsize=15, fontweight='bold', pad=15)
 

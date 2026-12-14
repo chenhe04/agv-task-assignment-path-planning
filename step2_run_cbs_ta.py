@@ -138,25 +138,30 @@ def save_solution(step, assigned):
 class AssignmentGenerator:
     """k-best 分配懒生成器（对应原文步骤2/6的分配生成机制）。
     内部为部分分配树 + 最小堆，按 makespan 下界非递减顺序产出完整分配。
-    首个产出即下界最小的分配（等价于原文 Hungarian 初始解）。"""
+    首个产出即下界最小的分配（等价于原文 Hungarian 初始解）。
+    平局裁决: 同LB时深度大的先弹出（深度优先扎向叶子），
+    避免 makespan 的 max 型LB大量同值导致广度优先枚举爆炸。"""
 
     def __init__(self, cost, n_agv, n_tasks):
         self.cost = cost
         self.n_agv = n_agv
         self.n_tasks = n_tasks
         self.counter = 0
+        self.deadline = None
         all_agents = tuple(range(n_agv))
         root_lb = partial_lb((), all_agents, cost, n_tasks)
-        self.heap = [(root_lb, self.counter, (), all_agents)]
+        self.heap = [(root_lb, 0, self.counter, (), all_agents)]
 
     def peek_lb(self):
         """尚未产出的所有分配的下界（可采纳）"""
         return self.heap[0][0] if self.heap else INF_COST
 
     def next(self):
-        """产出下一个完整分配 (lb, assigned)；耗尽返回 None"""
+        """产出下一个完整分配 (lb, assigned)；耗尽返回 None；超时抛 TimeoutError"""
         while self.heap:
-            lb, _, assigned, remaining = heapq.heappop(self.heap)
+            if self.deadline is not None and time.time() > self.deadline:
+                raise TimeoutError
+            lb, _, _, assigned, remaining = heapq.heappop(self.heap)
             if len(assigned) == self.n_tasks:
                 return lb, assigned
             j = len(assigned)
@@ -167,10 +172,9 @@ class AssignmentGenerator:
                                       self.cost, self.n_tasks)
                 self.counter += 1
                 heapq.heappush(self.heap,
-                               (child_lb, self.counter,
+                               (child_lb, -len(child_assigned), self.counter,
                                 child_assigned, child_remaining))
         return None
-
 
 def solve_cbs_ta(agv_starts, tasks):
     """CBS-TA 森林交错版（Hönig et al. 2018 原文结构, makespan适配）:
@@ -235,8 +239,11 @@ def solve_cbs_ta(agv_starts, tasks):
 
     def pull_next_assignment():
         """懒生成下一分配；根不可行则连续拉取，维持森林不变式"""
-        nonlocal generated
+        nonlocal generated, aborted_reason
         while True:
+            if time.time() - start_time > TA_TIME_LIMIT:
+                aborted_reason = '外层超限'
+                return False
             item = gen.next()
             if item is None:
                 return False
@@ -249,6 +256,8 @@ def solve_cbs_ta(agv_starts, tasks):
         pull_next_assignment()
     except LowLevelLimitExceeded:
         aborted_reason = '低层超限'
+    except TimeoutError:
+        aborted_reason = '外层超限'
 
     while aborted_reason is None:
         open_min = open_heap[0][0] if open_heap else INF_COST
@@ -269,6 +278,9 @@ def solve_cbs_ta(agv_starts, tasks):
                     break
             except LowLevelLimitExceeded:
                 aborted_reason = '低层超限'
+                break
+            except TimeoutError:
+                aborted_reason = '外层超限'
                 break
             continue
 
@@ -307,6 +319,9 @@ def solve_cbs_ta(agv_starts, tasks):
                 pull_next_assignment()
             except LowLevelLimitExceeded:
                 aborted_reason = '低层超限'
+                break
+            except TimeoutError:
+                aborted_reason = '外层超限'
                 break
 
     if os.path.exists(TEMP_FILE):

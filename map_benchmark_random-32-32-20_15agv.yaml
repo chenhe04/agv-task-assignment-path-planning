@@ -1,49 +1,49 @@
 agvs:
 - position:
-  - 2
-  - 23
-- position:
-  - 0
-  - 4
-- position:
-  - 10
-  - 30
-- position:
-  - 16
-  - 24
-- position:
-  - 22
-  - 28
-- position:
-  - 28
-  - 29
-- position:
-  - 6
-  - 15
-- position:
   - 5
   - 16
 - position:
-  - 16
+  - 21
+  - 29
+- position:
+  - 27
+  - 1
+- position:
+  - 20
+  - 14
+- position:
+  - 29
+  - 25
+- position:
+  - 25
+  - 8
+- position:
+  - 23
+  - 30
+- position:
+  - 20
   - 23
 - position:
-  - 28
+  - 15
+  - 9
+- position:
   - 11
+  - 7
 - position:
   - 12
-  - 24
-- position:
-  - 10
-  - 28
-- position:
-  - 2
   - 18
 - position:
-  - 13
+  - 30
+  - 30
+- position:
+  - 22
+  - 22
+- position:
+  - 3
   - 27
 - position:
-  - 28
-  - 1
+  - 27
+  - 26
 map:
   data:
   - - 0
@@ -1075,92 +1075,92 @@ map:
 tasks:
   initial:
   - dropoff:
-    - 17
-    - 25
-    pickup:
-    - 23
-    - 26
-  - dropoff:
-    - 14
-    - 0
-    pickup:
-    - 1
-    - 9
-  - dropoff:
-    - 17
-    - 20
-    pickup:
-    - 12
-    - 26
-  - dropoff:
-    - 3
-    - 0
-    pickup:
-    - 28
-    - 3
-  - dropoff:
-    - 25
-    - 10
-    pickup:
-    - 3
-    - 8
-  - dropoff:
-    - 8
-    - 5
-    pickup:
-    - 24
-    - 11
-  - dropoff:
-    - 28
-    - 26
-    pickup:
-    - 3
-    - 24
-  - dropoff:
-    - 16
-    - 10
+    - 29
+    - 4
     pickup:
     - 31
     - 24
   - dropoff:
-    - 5
-    - 10
+    - 18
+    - 8
     pickup:
     - 24
-    - 15
+    - 22
   - dropoff:
     - 28
-    - 20
+    - 17
     pickup:
     - 28
-    - 12
+    - 23
   - dropoff:
-    - 15
+    - 3
+    - 24
+    pickup:
+    - 16
+    - 28
+  - dropoff:
+    - 11
     - 21
     pickup:
+    - 7
     - 18
-    - 25
   - dropoff:
-    - 30
-    - 2
-    pickup:
-    - 2
-    - 5
-  - dropoff:
-    - 14
-    - 17
-    pickup:
-    - 19
-    - 31
-  - dropoff:
-    - 16
-    - 1
-    pickup:
     - 8
-    - 13
+    - 28
+    pickup:
+    - 5
+    - 8
   - dropoff:
-    - 17
-    - 22
+    - 7
+    - 10
     pickup:
     - 12
+    - 28
+  - dropoff:
+    - 19
+    - 10
+    pickup:
+    - 25
+    - 28
+  - dropoff:
+    - 26
     - 6
+    pickup:
+    - 17
+    - 11
+  - dropoff:
+    - 25
+    - 19
+    pickup:
+    - 0
+    - 3
+  - dropoff:
+    - 31
+    - 4
+    pickup:
+    - 28
+    - 14
+  - dropoff:
+    - 19
+    - 23
+    pickup:
+    - 17
+    - 20
+  - dropoff:
+    - 14
+    - 25
+    pickup:
+    - 31
+    - 23
+  - dropoff:
+    - 23
+    - 22
+    pickup:
+    - 24
+    - 0
+  - dropoff:
+    - 23
+    - 9
+    pickup:
+    - 7
+    - 25

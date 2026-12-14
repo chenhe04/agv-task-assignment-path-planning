@@ -1,34 +1,34 @@
 agvs:
 - position:
-  - 2
-  - 23
-- position:
-  - 0
-  - 4
-- position:
-  - 10
-  - 30
-- position:
-  - 16
-  - 24
-- position:
-  - 22
-  - 28
-- position:
-  - 28
-  - 29
-- position:
-  - 6
-  - 15
-- position:
   - 5
   - 16
 - position:
-  - 16
+  - 21
+  - 29
+- position:
+  - 27
+  - 1
+- position:
+  - 20
+  - 14
+- position:
+  - 29
+  - 25
+- position:
+  - 25
+  - 8
+- position:
+  - 23
+  - 30
+- position:
+  - 20
   - 23
 - position:
-  - 28
+  - 15
+  - 9
+- position:
   - 11
+  - 7
 map:
   data:
   - - 0
@@ -1060,62 +1060,62 @@ map:
 tasks:
   initial:
   - dropoff:
-    - 18
-    - 25
-    pickup:
-    - 23
-    - 26
-  - dropoff:
-    - 2
-    - 5
-    pickup:
-    - 1
-    - 9
-  - dropoff:
-    - 19
-    - 31
-    pickup:
-    - 12
-    - 26
-  - dropoff:
-    - 8
-    - 13
-    pickup:
     - 28
-    - 3
-  - dropoff:
-    - 12
-    - 6
-    pickup:
-    - 3
-    - 8
-  - dropoff:
-    - 17
-    - 25
-    pickup:
-    - 24
-    - 11
-  - dropoff:
     - 14
-    - 0
     pickup:
-    - 3
+    - 31
     - 24
   - dropoff:
     - 17
     - 20
     pickup:
+    - 24
+    - 22
+  - dropoff:
     - 31
-    - 24
-  - dropoff:
-    - 3
-    - 0
-    pickup:
-    - 24
-    - 15
-  - dropoff:
-    - 25
-    - 10
+    - 23
     pickup:
     - 28
+    - 23
+  - dropoff:
+    - 24
+    - 0
+    pickup:
+    - 16
+    - 28
+  - dropoff:
+    - 7
+    - 25
+    pickup:
+    - 7
+    - 18
+  - dropoff:
+    - 29
+    - 4
+    pickup:
+    - 5
+    - 8
+  - dropoff:
+    - 18
+    - 8
+    pickup:
     - 12
+    - 28
+  - dropoff:
+    - 28
+    - 17
+    pickup:
+    - 25
+    - 28
+  - dropoff:
+    - 3
+    - 24
+    pickup:
+    - 17
+    - 11
+  - dropoff:
+    - 11
+    - 21
+    pickup:
+    - 0
+    - 3
